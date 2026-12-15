@@ -339,14 +339,13 @@ func ensureProject(cmd *cobra.Command) error {
 	}
 
 	name := cmd.Name()
-	if name == "login" || name == "logout" ||
-		strings.HasPrefix(name, "__") || name == "completion" {
+	if name == "login" || name == "logout" || name == "help" ||
+		strings.HasPrefix(name, "__") {
 		return nil
 	}
-	if cmd.Parent() != nil && cmd.Parent().Name() == "project" {
+	if p := cmd.Parent(); p != nil && (p.Name() == "project" || p.Name() == "completion") {
 		return nil
 	}
-
 	return selectProjectIfUnset()
 }
 
