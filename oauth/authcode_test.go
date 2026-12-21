@@ -6,8 +6,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"golang.org/x/oauth2"
 )
 
 func TestEncodeUrlWindowsSuccess(t *testing.T) {
@@ -76,4 +78,48 @@ func TestAuthHandlerPassesCodeThrough(t *testing.T) {
 	body, err := io.ReadAll(res.Body)
 	assert.NoError(t, err)
 	assert.Equal(t, htmlSuccess, string(body))
+}
+
+func TestTokenFailsFastWhenNonInteractive(t *testing.T) {
+	// A non-interactive run must fail with ErrLoginRequired before any side
+	// effect: no browser, no redirect server, no blocking wait.
+	origTerminal, origOpen := stdinIsTerminal, openBrowser
+	stdinIsTerminal = func() bool { return false }
+	opened := 0
+	openBrowser = func(url string) error {
+		opened++
+		return nil
+	}
+	t.Cleanup(func() {
+		stdinIsTerminal, openBrowser = origTerminal, origOpen
+	})
+
+	source := &AuthorizationCodeTokenSource{
+		ClientID:     "test-client",
+		AuthorizeURL: "https://example.com/oauth/authorize",
+		TokenURL:     "https://example.com/oauth/token",
+	}
+
+	// Run in a goroutine with a deadline so a regression to the blocking
+	// select fails in seconds instead of hitting the test timeout.
+	type result struct {
+		token *oauth2.Token
+		err   error
+	}
+	done := make(chan result, 1)
+	go func() {
+		token, err := source.Token()
+		done <- result{token, err}
+	}()
+
+	select {
+	case res := <-done:
+		assert.ErrorIs(t, res.err, ErrLoginRequired)
+	case <-time.After(5 * time.Second):
+		t.Fatal("Token blocked: the non-interactive fail-fast check is broken")
+	}
+
+	// The check precedes the redirect server and the browser open, so a
+	// fast return also proves neither was started.
+	assert.Equal(t, 0, opened)
 }

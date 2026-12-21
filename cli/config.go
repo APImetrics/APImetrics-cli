@@ -357,6 +357,9 @@ func loginCmd() *cobra.Command {
 		Short: "Log in to APImetrics",
 		Long: `Log in to APImetrics. Commands will automatically trigger login if needed, so this is rarely required.
 
+Non-interactive runs (a script or a pipe) fail with a login-required message
+instead of opening a browser; use --device or --service-account there.
+
 With --device, you approve the login in a browser on any device by confirming a
 short code, instead of being redirected back to this machine. Use it over SSH or
 anywhere the browser can't reach localhost.

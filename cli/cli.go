@@ -157,6 +157,7 @@ func Init(name string, version string) {
 	AddGlobalFlag("rsh-retry", "", "Number of times to retry on certain failures", 2, false)
 	AddGlobalFlag("rsh-timeout", "t", "Timeout for HTTP requests", time.Duration(0), false)
 	AddGlobalFlag("service-account", "", "Path to a service account file to authenticate with instead of a browser login", "", false)
+	AddGlobalFlag("no-browser", "", "Never open a browser during login; enter the login code manually instead", false, false)
 	AddGlobalFlag("project-id", "", "Project to use for this run, overriding the selected project", "", false)
 
 	Root.RegisterFlagCompletionFunc("rsh-output-format", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -383,6 +384,7 @@ func Run() (returnErr error) {
 	// below makes the first request.
 	appName := viper.GetString("app-name")
 	initServiceAccount(appName)
+	initNoBrowser(appName)
 	initProjectID(appName)
 	applyCredentialOverrides()
 
