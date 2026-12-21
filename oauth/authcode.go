@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"html"
 	"net/http"
@@ -173,6 +174,24 @@ var htmlError = `
 </html>
 `
 
+// ErrLoginRequired is returned when the browser login flow runs in a
+// non-interactive context: there is no terminal to prompt and no one to
+// complete a browser login, so the CLI refuses to open a browser.
+var ErrLoginRequired = errors.New("login required: this run is non-interactive, " +
+	"so the browser login was not started. Run `apimetrics login` in a terminal, " +
+	"`apimetrics login --device` to approve the login from any device, or pass " +
+	"--service-account <file> for headless authentication")
+
+// openBrowser is an indirection over open so tests can stub it and prove
+// the browser is never launched in non-interactive runs.
+var openBrowser = open
+
+// stdinIsTerminal reports whether stdin is a live terminal. Tests replace
+// it to exercise both login modes deterministically.
+var stdinIsTerminal = func() bool {
+	return isatty.IsTerminal(os.Stdin.Fd()) || isatty.IsCygwinTerminal(os.Stdin.Fd())
+}
+
 // open opens the specified URL in the default browser regardless of OS.
 func open(url string) error {
 	var cmd string
@@ -273,6 +292,14 @@ func (ac *AuthorizationCodeTokenSource) getRedirectUrl() string {
 
 // Token generates a new token using an authorization code.
 func (ac *AuthorizationCodeTokenSource) Token() (*oauth2.Token, error) {
+	// A non-interactive run (a script, a pipe, an agent) has nobody to
+	// complete a browser login, so fail fast before starting the redirect
+	// server or opening a browser. ErrLoginRequired names the headless
+	// logins: `login --device` and `--service-account`.
+	if !stdinIsTerminal() {
+		return nil, ErrLoginRequired
+	}
+
 	// Generate a random code verifier string
 	verifierBytes := make([]byte, 32)
 	if _, err := rand.Read(verifierBytes); err != nil {
@@ -347,33 +374,38 @@ func (ac *AuthorizationCodeTokenSource) Token() (*oauth2.Token, error) {
 	fmt.Fprintln(os.Stderr, "")
 	fmt.Fprintln(os.Stderr, "  "+authorizeURL.String())
 	fmt.Fprintln(os.Stderr, "")
-	// Only prompt interactively if stdin is a live terminal. If a file or
-	// command has been piped in it is likely the request body to use after
-	// auth, so we must not consume it here (see the manual-code path below).
-	if isatty.IsTerminal(os.Stdin.Fd()) || isatty.IsCygwinTerminal(os.Stdin.Fd()) {
+	// With --no-browser (or the app's _NO_BROWSER environment variable)
+	// never open a browser: skip the prompt and rely on the manual code
+	// path below. Otherwise, only prompt interactively if stdin is a live
+	// terminal. If a file or command has been piped in it is likely the
+	// request body to use after auth, so we must not consume it here (see
+	// the manual-code path below).
+	if cli.NoBrowser() {
+		// The URL printed above is the only way in; the manual code
+		// path below handles the rest. No prompt, no browser.
+	} else if stdinIsTerminal() {
 		fmt.Fprint(os.Stderr, "Open your browser now? [Y/n]: ")
 		reader := bufio.NewReader(os.Stdin)
 		answer, _ := reader.ReadString('\n')
 		answer = strings.TrimSpace(strings.ToLower(answer))
 		if answer == "" || answer == "y" || answer == "yes" {
-			open(authorizeURL.String())
+			openBrowser(authorizeURL.String())
 		}
-	} else {
-		open(authorizeURL.String())
 	}
 
 	// Provide a way to manually enter the code, e.g. for remote SSH sessions.
 	// Only read from stdin if it is a live terminal, if a file or command has
 	// been piped in it is likely the request body to use after auth.
 	manualCodeChan := make(chan string)
-	if isatty.IsTerminal(os.Stdin.Fd()) || isatty.IsCygwinTerminal(os.Stdin.Fd()) {
+	if stdinIsTerminal() {
 		fmt.Fprint(os.Stderr, "Alternatively, enter the code manually: ")
 		go getInput(manualCodeChan)
 	}
 
 	// Get code from handler, exchange it for a token, and then return it. This
 	// select blocks until one code becomes available.
-	// There is currently no timeout.
+	// There is currently no timeout; the wait is only reachable interactively
+	// now, since a non-interactive run fails fast above.
 	var code string
 	select {
 	case code = <-codeChan:

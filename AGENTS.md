@@ -5,7 +5,7 @@ Instructions for AI coding agents (OpenAI Codex, Cursor, Gemini CLI, and any too
 ## Prerequisites
 
 1. `apimetrics project show` — confirm a project is active. Every project-scoped command fails without one unless you pass `--project-id <id>`. If none is set, run `apimetrics project select`.
-2. Commands log in automatically when needed; `apimetrics login` does it up front (OAuth). For headless use, pass `--service-account <file>`.
+2. Commands log in automatically when needed; `apimetrics login` does it up front (OAuth). For headless use, pass `--service-account <file>`. A non-interactive run with an expired login fails fast with a login-required message instead of opening a browser.
 
 ## Core facts about this CLI
 
