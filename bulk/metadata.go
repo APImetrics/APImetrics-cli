@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"apicontext.com/apimetrics/cli"
 	"github.com/danielgtaylor/shorthand/v2"
 	"github.com/logrusorgru/aurora"
-	"apicontext.com/apimetrics/cli"
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/afero"
 	"github.com/spf13/viper"
@@ -120,6 +120,44 @@ type Meta struct {
 	Schema      string           `json:"schema,omitempty"`
 	URLTemplate string           `json:"url_template,omitempty"`
 	Files       map[string]*File `json:"files,omitempty"`
+	// ProjectID is the project the checkout was made from. It is empty in
+	// checkouts made before it was recorded.
+	ProjectID string `json:"project_id,omitempty"`
+}
+
+// checkProject returns an error if this run would send requests for a different
+// project than the one the checkout was made from.
+func (m *Meta) checkProject() error {
+	if m.ProjectID == "" {
+		cli.LogWarning("This checkout does not record its project. The next successful pull or push records the active one. If the checkout came from another project, pass --project-id with that project's ID.")
+		return nil
+	}
+
+	ids := cli.ActiveProjectIDs()
+	if len(ids) == 1 && ids[0] == m.ProjectID {
+		return nil
+	}
+
+	active := "the active project is none"
+	fix := "Run the command again with --project-id " + m.ProjectID
+	if len(ids) == 1 {
+		active = "the active project is " + ids[0]
+	} else if len(ids) > 1 {
+		active = "this run sends the project IDs " + strings.Join(ids, " and ")
+		fix += " and without the Apimetrics-Project-Id header set by -H or RSH_HEADER"
+	}
+	return fmt.Errorf("this checkout belongs to project %s, but %s. Nothing was sent for this checkout. %s", m.ProjectID, active, fix)
+}
+
+// recordProject stores the active project in a checkout that has none, and
+// reports whether it did.
+func (m *Meta) recordProject() bool {
+	ids := cli.ActiveProjectIDs()
+	if m.ProjectID != "" || len(ids) != 1 {
+		return false
+	}
+	m.ProjectID = ids[0]
+	return true
 }
 
 // Save the metadata file to disk.
@@ -135,10 +173,16 @@ func (m *Meta) Save() error {
 // Init initializes the metadata file, saves it to disk, and then performs
 // the initial pull to fetch each file.
 func (m *Meta) Init(url, template string) error {
+	if ids := cli.ActiveProjectIDs(); len(ids) > 1 {
+		return fmt.Errorf("this run sends the project IDs %s. Nothing was sent for this checkout. Run the command again without the Apimetrics-Project-Id header set by -H or RSH_HEADER", strings.Join(ids, " and "))
+	}
+
 	m.URL = cli.FixAddress(url)
 	m.Filter = viper.GetString("rsh-filter")
 	m.URLTemplate = template
 	m.Files = map[string]*File{}
+	m.ProjectID = ""
+	m.recordProject()
 
 	if err := m.Save(); err != nil {
 		return err
@@ -289,6 +333,11 @@ func (m *Meta) Pull() error {
 	}
 
 	if len(updates) == 0 {
+		if m.recordProject() {
+			if err := m.Save(); err != nil {
+				return err
+			}
+		}
 		fmt.Fprintln(cli.Stdout, "Already up to date.")
 		return nil
 	}
@@ -299,6 +348,7 @@ func (m *Meta) Pull() error {
 		progressbar.OptionSetDescription("Pulling resources..."),
 	)
 
+	failed := false
 	for _, f := range updates {
 		if f.VersionRemote == "" {
 			// This was removed on the remote!
@@ -306,6 +356,10 @@ func (m *Meta) Pull() error {
 			m.Save()
 			if !f.IsChangedLocal(true) {
 				if err := afs.Remove(f.Path); err != nil {
+					// A file already deleted locally is not a failed pull.
+					if !os.IsNotExist(err) {
+						failed = true
+					}
 					fileMsg(bar, nil, "Error removing file %s: %s\n", f.Path, err)
 					continue
 				}
@@ -316,6 +370,7 @@ func (m *Meta) Pull() error {
 
 		b, err := f.Fetch()
 		if err != nil {
+			failed = true
 			fileMsg(bar, nil, "Error fetching %s from %s: %s\n", f.Path, f.URL, err)
 			continue
 		}
@@ -340,6 +395,9 @@ func (m *Meta) Pull() error {
 
 	fmt.Fprintln(cli.Stdout)
 
+	if !failed {
+		m.recordProject()
+	}
 	return m.Save()
 }
 
@@ -515,6 +573,10 @@ func (m *Meta) Push() error {
 		// file contents were already updated above. This code can't be run until
 		// after we pull the index again to get the updated remote versions.
 		changed.File.VersionLocal = changed.File.VersionRemote
+	}
+
+	if len(success) == len(local) {
+		m.recordProject()
 	}
 
 	if err := m.Save(); err != nil {
