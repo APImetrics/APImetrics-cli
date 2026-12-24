@@ -174,6 +174,7 @@ func Init(name string, version string) {
 		return profiles, cobra.ShellCompDirectiveNoFileComp
 	})
 
+	stateWarned.Store(false)
 	initAPIConfig()
 	AddConfigCommands(Root)
 }
