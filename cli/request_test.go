@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -303,4 +304,67 @@ func TestRequestTimeoutAllowsReadingBody(t *testing.T) {
 	read, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	assert.Len(t, read, len(body))
+}
+
+func TestParseResponseBlockedWarning(t *testing.T) {
+	reset(false)
+
+	const page = "<html><body>403 Forbidden</body></html>"
+	const json = `{"message": "Forbidden"}`
+
+	tests := []struct {
+		name        string
+		status      int
+		contentType string
+		body        string
+		warns       bool
+	}{
+		{"403 HTML", http.StatusForbidden, "text/html", page, true},
+		{"403 HTML with charset in mixed case", http.StatusForbidden, "Text/HTML; charset=UTF-8", page, true},
+		{"403 JSON", http.StatusForbidden, "application/json", json, false},
+		{"403 without content type", http.StatusForbidden, "", page, false},
+		{"403 with empty body", http.StatusForbidden, "", "", false},
+		{"403 HTML with empty body", http.StatusForbidden, "text/html", "", false},
+		{"200 HTML", http.StatusOK, "text/html", page, false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			capture := &strings.Builder{}
+			stderr := Stderr
+			Stderr = capture
+			defer func() { Stderr = stderr }()
+
+			req, _ := http.NewRequest(http.MethodPost, "http://example.com/", nil)
+			header := http.Header{}
+			if test.contentType != "" {
+				header.Set("Content-Type", test.contentType)
+			}
+
+			parsed, err := ParseResponse(&http.Response{
+				StatusCode: test.status,
+				Header:     header,
+				Body:       io.NopCloser(strings.NewReader(test.body)),
+				Request:    req,
+			})
+
+			require.NoError(t, err)
+			assert.Equal(t, test.status, parsed.Status)
+			switch {
+			case test.body == "":
+				assert.Nil(t, parsed.Body)
+			case test.contentType == "application/json":
+				assert.Equal(t, map[string]any{"message": "Forbidden"}, parsed.Body)
+			default:
+				assert.EqualValues(t, test.body, fmt.Sprintf("%s", parsed.Body))
+			}
+
+			if test.warns {
+				assert.Equal(t, 1, strings.Count(capture.String(), "blocked by the firewall"))
+				assert.Contains(t, capture.String(), "Wait about 30 seconds and run it again.")
+			} else {
+				assert.Empty(t, capture.String())
+			}
+		})
+	}
 }
