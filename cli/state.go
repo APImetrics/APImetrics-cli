@@ -2,8 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 
 	"github.com/spf13/viper"
 )
@@ -15,14 +18,35 @@ type State struct {
 	OrgName     string `json:"org_name,omitempty"`
 }
 
+// stateWarned records that this run has already warned about the state file.
+// Init clears it.
+var stateWarned atomic.Bool
+
+// loadState returns the saved state. A missing file is normal and silent. A
+// file that can't be read or parsed is warned about once per run.
 func loadState() State {
 	filename := filepath.Join(viper.GetString("config-directory"), "state.json")
 	b, err := os.ReadFile(filename)
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) && stateWarned.CompareAndSwap(false, true) {
+			// The reason without the operation and path, which the message has.
+			reason := err
+			var pathErr *fs.PathError
+			if errors.As(err, &pathErr) {
+				reason = pathErr.Err
+			}
+			LogWarning("Could not read the state file %s: %v. Fix access to it, then select the project again with `%s project select`.",
+				filename, reason, viper.GetString("app-name"))
+		}
 		return State{}
 	}
 	var s State
-	json.Unmarshal(b, &s)
+	// Whatever did parse is still used. The parse error is left out of the
+	// warning because it can quote the file's content.
+	if err := json.Unmarshal(b, &s); err != nil && stateWarned.CompareAndSwap(false, true) {
+		LogWarning("The state file %s is damaged. Select the project again with `%s project select`.",
+			filename, viper.GetString("app-name"))
+	}
 	return s
 }
 
