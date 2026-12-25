@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -536,6 +537,14 @@ func ParseResponse(resp *http.Response) (Response, error) {
 	}
 
 	data, _ := io.ReadAll(resp.Body)
+
+	// An API answers a permission error with data, so an HTML page on a 403
+	// means the request was stopped before it got there.
+	if resp.StatusCode == http.StatusForbidden && len(data) > 0 {
+		if mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("content-type")); mediaType == "text/html" {
+			LogWarning("Request blocked by the firewall before it reached the API. This happens with many writes at once. Wait about 30 seconds and run it again.")
+		}
+	}
 
 	if len(data) > 0 {
 		if viper.GetBool("rsh-raw") && viper.GetString("rsh-filter") == "" {
