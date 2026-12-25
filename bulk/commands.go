@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 
+	"apicontext.com/apimetrics/cli"
+	"apicontext.com/apimetrics/openapi"
 	"github.com/danielgtaylor/mexpr"
 	"github.com/danielgtaylor/shorthand/v2"
 	"github.com/hexops/gotextdiff"
@@ -20,8 +22,6 @@ import (
 	"github.com/pb33f/libopenapi/datamodel/low"
 	lowbase "github.com/pb33f/libopenapi/datamodel/low/base"
 	"github.com/pb33f/libopenapi/index"
-	"apicontext.com/apimetrics/cli"
-	"apicontext.com/apimetrics/openapi"
 	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -193,10 +193,19 @@ func mustLoadMeta() *Meta {
 	return &m
 }
 
+// mustLoadProjectMeta loads the metadata file for a command that contacts the
+// server, and panics before any request if the active project is not the
+// checkout's.
+func mustLoadProjectMeta() *Meta {
+	m := mustLoadMeta()
+	panicOnErr(m.checkProject())
+	return m
+}
+
 // getStatus displays the current status of the checkout, including both
 // remote and local changes.
 func getStatus() error {
-	meta := mustLoadMeta()
+	meta := mustLoadProjectMeta()
 	local, remote, err := meta.GetChanged(collectFiles(meta, []string{}, "", false))
 	if err != nil {
 		return err
@@ -311,8 +320,8 @@ func getRemoteDiffs(meta *Meta) error {
 // Init the bulk commands given a parent command.
 func Init(cmd *cobra.Command) {
 	bulk := cobra.Command{
-		Hidden: true,
-		Use:    "bulk",
+		Hidden:  true,
+		Use:     "bulk",
 		Short:   "Client-side bulk resource management",
 		Example: "  " + os.Args[0] + " bulk init api.example.com/users\n  " + os.Args[0] + " bulk list -m 'id contains abc'\n  " + os.Args[0] + " bulk status",
 	}
@@ -393,7 +402,7 @@ func Init(cmd *cobra.Command) {
 		Short:   "Pull remote updates. Does not overwrite local changes.",
 		Args:    cobra.NoArgs,
 		Run: func(cmd *cobra.Command, args []string) {
-			panicOnErr(mustLoadMeta().Pull())
+			panicOnErr(mustLoadProjectMeta().Pull())
 		},
 	}
 
@@ -416,7 +425,7 @@ func Init(cmd *cobra.Command) {
 		Run: func(cmd *cobra.Command, args []string) {
 			match, _ := cmd.Flags().GetString("match")
 			remote, _ := cmd.Flags().GetBool("remote")
-			meta := mustLoadMeta()
+			meta := mustLoadProjectMeta()
 			if remote {
 				panicOnErr(getRemoteDiffs(meta))
 			} else {
@@ -453,7 +462,7 @@ func Init(cmd *cobra.Command) {
 		Args:    cobra.NoArgs,
 		Run: func(cmd *cobra.Command, args []string) {
 			// TODO: limit, pause-every, wait-between, concurrent, etc to control uploads?
-			panicOnErr(mustLoadMeta().Push())
+			panicOnErr(mustLoadProjectMeta().Push())
 		},
 	}
 

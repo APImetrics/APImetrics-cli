@@ -78,7 +78,7 @@ Do not initialize into a directory containing unrelated JSON files.
 
 A checkout writes each resource verbatim to the working directory and `.rshbulk/`, including any literal credentials in request headers or bodies. Never check out auth settings with `bulk`. Keep the checkout directory out of version control and delete it when done.
 
-The checkout does not record which project it belongs to. Pass the same `--project-id <id>` (or keep the same selected project) on **every** `bulk` command — `init`, `list`, `status`, `diff`, `pull`, `reset`, `push`. Against a different project, `status` reports every file as remote-removed and that project's resources as remote-added, and `pull` replaces the checkout.
+The checkout records the project it was initialized in. `pull`, `push`, `status`, and `diff` against a different active project stop with an error that names both IDs; pass the original one with `--project-id <id>` (or select it again). A checkout with no recorded project (made by an older CLI) prints a warning and is tied to whichever project is active at its next successful `pull` or `push`, so pass the original `--project-id <id>` on **every** `bulk` command until then.
 
 ### 2. Initialize the checkout
 

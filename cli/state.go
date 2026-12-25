@@ -2,8 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/spf13/viper"
 )
@@ -57,4 +60,28 @@ func activeProjectID() string {
 		return projectIDOverride
 	}
 	return loadState().ProjectID
+}
+
+// ActiveProjectIDs returns the distinct project IDs the Apimetrics-Project-Id
+// header carries on this run's requests: the selected or overriding project,
+// then any such header given with `-H`. Normally there is exactly one. Two mean
+// that a `-H` header contradicts the selected project.
+func ActiveProjectIDs() []string {
+	var ids []string
+	add := func(id string) {
+		// The transport trims header values before sending them.
+		if id = strings.TrimSpace(id); id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+
+	// MakeRequest expands environment variables in profile headers only.
+	add(os.ExpandEnv(activeProjectID()))
+	for _, header := range viper.GetStringSlice("rsh-header") {
+		name, value, _ := strings.Cut(header, ":")
+		if http.CanonicalHeaderKey(name) == "Apimetrics-Project-Id" {
+			add(value)
+		}
+	}
+	return ids
 }
