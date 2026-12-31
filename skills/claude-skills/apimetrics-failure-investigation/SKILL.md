@@ -62,7 +62,7 @@ apimetrics get-result <result-id> -o json
 
 **Know what this returns — it depends on your role.** Every caller gets `meta` and `timing`: `meta.result_category` (`PASS`/`SLOW`/`WARNING`/`FAIL` — HTTP 4xx lands in `WARNING`, connection errors in `FAIL`; empty while the run is queued), `meta.result` (the detail: `QUEUED` while in flight, then e.g. `COMPLETE`, `HTTP_CLIENT_ERROR`, `CONNECTION_ERROR`), `meta.http_code`, `meta.location_id`, `meta.call_id` (the monitor ID), `meta.start_time`, and `timing` (`dns`/`tcp`/`handshake`/`upload`/`processing`/`download`/`total`, ms). A below-ANALYST caller gets only that summary — no `request`, `response`, or `context`. Most project members (ANALYST or above) also get `request` (method, URL, headers), `response` (headers and body), `meta.dns_details`, and `meta.tls_version` by default. Add `--mode full` for the request body, `messages`/`log_messages`, and certificate detail, and `--header-style mapping` for name→value headers. An oversized response body is replaced by `"<< LARGE DATA >>"` with a `response.content_path`. Check `apimetrics get-result --help` and what actually comes back before assuming you need step 3's dedicated commands — but still don't claim a DNS or TLS cause from a single result alone.
 
-For a series from one monitor of any type (API, browser, or MCP), use `list-results-by-call <monitor-id>`, whose flags are `--from`, `--time` (window end; both full ISO-8601 date-times, as a bare date is rejected), `--result-category`, `--cursor`, `--limit` (default 100, one page per call; repeat with `--cursor <meta.next_cursor>` while `meta.more` is true). `--result-category` takes `PASS`/`SLOW`/`WARNING`/`FAIL` and silently ignores any other value, returning every category:
+For a series from one monitor of any type (API, web, or MCP), use `list-results-by-call <monitor-id>`, whose flags are `--from`, `--time` (window end; both full ISO-8601 date-times, as a bare date is rejected), `--result-category`, `--cursor`, `--limit` (default 100, one page per call; repeat with `--cursor <meta.next_cursor>` while `meta.more` is true). `--result-category` takes `PASS`/`SLOW`/`WARNING`/`FAIL` and silently ignores any other value, returning every category:
 
 ```bash
 apimetrics list-results-by-call <monitor-id> --from 2026-07-01T00:00:00Z -o json
@@ -95,7 +95,7 @@ Compare failing and passing results across the dimensions below. Each names the 
 | DNS provider / resolved IPs / CNAME chain / NS / mean lookup time | `query-api-monitor-dns-diagnostics` / `query-api-dns-diagnostics`, body `{from,to,group_by,locations}` |
 | response body / headers | `get-result` (`response.content`, `response.headers`; `--mode full` adds the request body). For an oversized body (`"<< LARGE DATA >>"`), `get-result-content <result-id> <path>` is the retrieval endpoint — check its `--help`, and treat `Content not found` as not retrievable, not as an empty body |
 | assertion / condition outcomes | `get-call-conditions <call-id>` plus `meta.result_category`/`meta.result`; `conformance-results` / `conformance-results-summary` for spec conformance |
-| browser screenshot | `get-result-screenshot <result-id> > shot.jpg` (binary JPEG on stdout; browser results only) |
+| web monitor screenshot | `get-result-screenshot <result-id> > shot.jpg` (binary JPEG on stdout; web monitor results only) |
 | MCP session step / tool response | the MCP result from `get-result` |
 
 Example — is a slow/failing API monitor a DNS problem, and is it isolated to one location?
@@ -128,7 +128,7 @@ For each candidate, list supporting and contradicting evidence.
 
 Run an on-demand check only when authorized and when it will not create harmful traffic.
 
-`run-monitor <monitor-id>` runs API, browser, and MCP monitors alike. It requires a body (at least `{}`) and returns the `result_id` to poll with `get-result` until `meta.result` is no longer `QUEUED`:
+`run-monitor <monitor-id>` runs API, web, and MCP monitors alike. It requires a body (at least `{}`) and returns the `result_id` to poll with `get-result` until `meta.result` is no longer `QUEUED`:
 ```bash
 apimetrics run-monitor <monitor-id> <<'EOF'
 {}

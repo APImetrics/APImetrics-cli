@@ -82,7 +82,7 @@ EOF
 - `group_by`: `location`, `interval`, `monitor` (`interval` requires an ISO-8601 `interval` such as `PT1H` or `P1D`)
 - optional `status` filter: `PASS`, `SLOW`, `WARNING`, `FAIL` — omitted, every category is included
 
-Browser and MCP have parallel commands: `query-browser-performance` / `query-browser-monitor-performance`, `query-mcp-performance` / `query-mcp-monitor-performance`. Their metric names differ (e.g. browser `lcp`/`fcp`/`cls`, MCP `initialize`). Use `apimetrics --help` as authority for names in the current build.
+Web and MCP monitors have parallel commands: `query-browser-performance` / `query-browser-monitor-performance`, `query-mcp-performance` / `query-mcp-monitor-performance`. Their metric names differ (e.g. web `lcp`/`fcp`/`cls`, MCP `initialize`). Use `apimetrics --help` as authority for names in the current build.
 
 ### 3. Build the monitor census
 
