@@ -1,6 +1,6 @@
 ---
 name: apimetrics-performance-analytics
-description: Analyze APImetrics latency distribution, component timing breakdown (API: DNS/connect/TLS/TTFB/response; browser: Web Vitals plus DNS/TCP/TLS; MCP: initialize plus DNS/TCP/TLS), DNS diagnostics, and browser resource/session data using the server-side query-* commands. Use for latency deep-dives, "why is this slow", percentile trends, or DNS/CDN drift questions across API, browser, or MCP monitors.
+description: Analyze APImetrics latency distribution, component timing breakdown (API: DNS/connect/TLS/TTFB/response; web: Web Vitals plus DNS/TCP/TLS; MCP: initialize plus DNS/TCP/TLS), DNS diagnostics, and web monitor resource/session data using the server-side query-* commands. Use for latency deep-dives, "why is this slow", percentile trends, or DNS/CDN drift questions across API, web (browser), or MCP monitors.
 argument-hint: "[monitor, service, or metric focus]"
 ---
 
@@ -42,9 +42,9 @@ Discover exact names in the current build with `apimetrics --help`; the grounded
 |---|---|---|
 | API latency / percentiles | `query-api-performance` | `query-api-monitor-performance <monitor-id>` |
 | API DNS diagnostics | `query-api-dns-diagnostics` | `query-api-monitor-dns-diagnostics <monitor-id>` |
-| Browser performance | `query-browser-performance` | `query-browser-monitor-performance <monitor-id>` |
-| Browser resources | `query-browser-resources` | `query-browser-monitor-resources <monitor-id>` |
-| Browser sessions (top-N raw rows) | `query-browser-sessions` | `query-browser-monitor-sessions <monitor-id>` |
+| Web performance | `query-browser-performance` | `query-browser-monitor-performance <monitor-id>` |
+| Web resources | `query-browser-resources` | `query-browser-monitor-resources <monitor-id>` |
+| Web sessions (top-N raw rows) | `query-browser-sessions` | `query-browser-monitor-sessions <monitor-id>` |
 | MCP performance | `query-mcp-performance` | `query-mcp-monitor-performance <monitor-id>` |
 
 Baselines and org/project rollups also exist: `baseline-dailies`, `baseline-hourlies`, `project-calls-monthly`, `org-slow-calls-daily-csv`, `org-slow-calls-monthly`.
@@ -67,7 +67,7 @@ Baselines and org/project rollups also exist: `baseline-dailies`, `baseline-hour
 - `from`/`to` are required ISO-8601 timestamps.
 - `metrics` differ by monitor type (omitted, API defaults to `total`, `dns`, `ttfb`, `response`):
   - API: `total`, `dns`, `connect`, `tls`, `ttfb`, `response`, `upload`, `network`, `server`, `total_no_dns`.
-  - Browser: `lcp`, `fcp`, `cls`, `fid`, `ttfb`, `total`, `dns`, `tcp`, `tls`, `request`, `response`, `dom_processing`, `dom_content_loaded`, `load_event_end`, `resources_count`, `page_weight`, `network`, `total_no_dns`.
+  - Web: `lcp`, `fcp`, `cls`, `fid`, `ttfb`, `total`, `dns`, `tcp`, `tls`, `request`, `response`, `dom_processing`, `dom_content_loaded`, `load_event_end`, `resources_count`, `page_weight`, `network`, `total_no_dns`.
   - MCP: `total`, `initialize`, `dns`, `tcp`, `tls`, `network`, `total_no_dns`.
   A name from another type's list is rejected with 422; confirm with the command's `--help`.
 - `measures`: `mean`, `p50`, `p90`, `p95`, `p99` (all five when omitted). Responses also carry `p75`, `p999`, `sample_count`, and `pass_count`.
@@ -77,7 +77,7 @@ Baselines and org/project rollups also exist: `baseline-dailies`, `baseline-hour
 
 DNS diagnostics take the same window/`group_by`/`locations`/`status`/`interval` shape and return observed DNS providers, resolved IPs, CNAME chains, NS servers, FQDNs, registrars, TLDs, and mean lookup time. Project-wide `query-api-dns-diagnostics` groups only by `location`/`interval` — `monitor` is accepted but ignored — so use `query-api-monitor-dns-diagnostics <monitor-id>` per monitor.
 
-Browser resource queries (`*-resources`) take only `from`, `to`, and `interval`, and return `{meta, results, third_party_timeseries}`. Browser session queries (`*-sessions`) take `from`, `to`, `limit` (1–200, default 10), `order` (`asc`/`desc`), and `sort_by` (e.g. `lcp`, `total`, `page_weight`, `timestamp`), and return `{meta, results}` rows that include `result_id`.
+Web monitor resource queries (`*-resources`) take only `from`, `to`, and `interval`, and return `{meta, results, third_party_timeseries}`. Web monitor session queries (`*-sessions`) take `from`, `to`, `limit` (1–200, default 10), `order` (`asc`/`desc`), and `sort_by` (e.g. `lcp`, `total`, `page_weight`, `timestamp`), and return `{meta, results}` rows that include `result_id`.
 
 ## Workflow
 

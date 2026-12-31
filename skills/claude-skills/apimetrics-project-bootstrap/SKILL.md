@@ -1,6 +1,6 @@
 ---
 name: apimetrics-project-bootstrap
-description: Select an APImetrics project, configure API, browser, or MCP monitoring, schedule it, run a verification, and produce a handoff summary. Use when a user asks to set up monitoring or onboard a service in APImetrics.
+description: Select an APImetrics project, configure API, web (browser), or MCP monitoring, schedule it, run a verification, and produce a handoff summary. Use when a user asks to set up monitoring or onboard a service in APImetrics.
 argument-hint: "[project name] [service or URL]"
 disable-model-invocation: true
 ---
@@ -44,7 +44,7 @@ Build a usable monitoring project from an empty or selected APImetrics project. 
 Resolve these from the request or ask only for missing decisions that materially affect the build:
 
 - project name and organization
-- monitor type: API call, browser, MCP, or a mixture
+- monitor type: API call, web, MCP, or a mixture
 - target URLs and methods
 - authentication approach or existing auth-setting ID
 - expected success conditions
@@ -106,7 +106,7 @@ Create a short plan table containing:
 - schedule
 - verification method
 
-For an API service, cover at least a health/read endpoint and one critical authenticated or transactional flow when authorized. For browser or MCP, use the platform-supported schema shown by command help.
+For an API service, cover at least a health/read endpoint and one critical authenticated or transactional flow when authorized. For web or MCP, use the platform-supported schema shown by command help.
 
 ### 4. Create monitors
 
@@ -134,7 +134,7 @@ apimetrics create-api-monitor <<'EOF'
 EOF
 ```
 
-Browser monitor:
+Web monitor:
 ```bash
 apimetrics create-browser-monitor <<'EOF'
 {
@@ -195,7 +195,7 @@ Use only fields confirmed by the command's option/body schema. The `create-call`
   ```
   `meta` is optional. The help does not list the allowed values, and an unknown value returns 400 (`Unknown condition source` / `Unknown condition operator`). Sources include e.g. `HTTP_STATUS`, `HEADERS`, `RESPONSE_BODY`, `RESPONSE_TIME`, `RESPONSE_SIZE`, `NAMELOOKUP_TIME`, `TIME_TO_CONNECT`, `TIME_TO_FIRST_BYTE`, and for MCP monitors `INITIALIZE_TIME`, `STEP_RESULT`, `STEP_TIME`, `STEP_ERROR`. Operators include `EXISTS`, `DOES_NOT_EXIST`, `EQUAL_TO`, `NOT_EQUAL_TO`, `LESS_THAN`, `LESS_THAN_OR_EQUAL_TO`, `GREATER_THAN`, `GREATER_THAN_OR_EQUAL_TO`, `CONTAINS`, `DOES_NOT_CONTAIN`. `test_result_on_true`/`test_result_on_false` take result codes such as `HTTP_CLIENT_ERROR`, `CONTENT_ERROR`, `SLA_WARNING`, `SLOW_COMPLETE`. Without call conditions, a call is graded on its HTTP status plus the project-wide conditions (`get-project-conditions`), which by default mark slow responses `SLOW`.
 - For MCP, verify the transport/endpoint type and step schema.
-- For browser, configure a journey or performance expectations only when supported by this CLI build.
+- For web, configure a journey or performance expectations only when supported by this CLI build.
 
 Read the created object back (`get-monitor <monitor-id>` for any type, or `get-call`/`get-api-monitor`, `read-browser-monitor`, `read-mcp-monitor`; plus `get-call-conditions <call-id>`) and compare it against the plan. Project the output with `-f` — monitor configs can hold literal credentials in headers or bodies.
 
@@ -231,7 +231,7 @@ Frequency is in seconds. The body also accepts `locations` (agent IDs), `regions
 
 ### 7. Verify on demand
 
-One command, `run-monitor <monitor-id>`, runs API calls, browser monitors, and MCP monitors alike. It requires a JSON body — `{}` for defaults — with optional `location_id`, `run_delay` (seconds), and `context`; without a `location_id` the platform picks a location suited to the monitor type:
+One command, `run-monitor <monitor-id>`, runs API calls, web monitors, and MCP monitors alike. It requires a JSON body — `{}` for defaults — with optional `location_id`, `run_delay` (seconds), and `context`; without a `location_id` the platform picks a location suited to the monitor type:
 
 ```bash
 apimetrics run-monitor <monitor-id> <<'EOF'
