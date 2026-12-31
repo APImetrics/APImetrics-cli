@@ -46,7 +46,7 @@ Run the available list/read commands (JSON output), noting each envelope shape. 
 
 - every monitor type — `list-monitors` (`{data, meta}`; type in `meta.monitor_type` = `api`/`www`/`mcp`), e.g. `-f 'body.data.{id, name: meta.name, type: meta.monitor_type, domain: meta.domain, tags: meta.tags}'`
 - API calls — `list-calls` (`{meta, results}`), or `list-api-monitors` where `list-calls` is deprecated
-- browser monitors — `list-browser-monitors` (bare `{results}`)
+- web monitors — `list-browser-monitors` (bare `{results}`)
 - MCP monitors — `list-mcp-monitors` (bare `{results}`)
 - schedules — `list-schedules` (**`{data:[...], meta}`**; schedule ID at `data[].meta.id`, targets at `data[].schedule.target_ids`), plus `list-schedule-downtimes <schedule-id>` per schedule for maintenance windows
 - SLO — `get-project-slo` (a single object per project, scoped via `include_tags`/`exclude_tags`). `created: null` means no SLO is saved and the object holds platform defaults; report that as "no SLO defined"

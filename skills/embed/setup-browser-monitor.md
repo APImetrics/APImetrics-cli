@@ -1,9 +1,9 @@
 ---
 name: setup-browser-monitor
 description: >
-  Set up a Browser monitor in APImetrics: create the monitor, attach or
+  Set up a web monitor in APImetrics: create the monitor, attach or
   create a schedule, run on-demand, and verify the result.
-  Use when asked to create, configure, or test a browser monitor.
+  Use when asked to create, configure, or test a web (browser) monitor.
 ---
 
 ## Input format
@@ -20,7 +20,7 @@ EOF
 
 ## Steps
 
-### 1. Create the browser monitor
+### 1. Create the web monitor
 
 ```bash
 apimetrics create-browser-monitor <<'EOF'
@@ -97,7 +97,7 @@ Save the `result_id` from the response — used in the next step.
 apimetrics get-result <result-id>
 ```
 
-Poll until `meta.result` is no longer `QUEUED`; `meta.result_category` is empty until then. Wait 10–15 seconds between checks (browser runs typically complete in well under a minute).
+Poll until `meta.result` is no longer `QUEUED`; `meta.result_category` is empty until then. Wait 10–15 seconds between checks (web monitor runs typically complete in well under a minute).
 
 **Validation gate:** `meta.result_category` must be `PASS`. `SLOW` means it passed but was slow; `WARNING` or `FAIL` indicate a problem — check `meta.result` and `meta.http_code` for the cause.
 
@@ -111,7 +111,7 @@ apimetrics get-result-screenshot <result-id> > screenshot.jpg
 - Always verify the monitor ID before attaching to a schedule. Invalid or other-project IDs are rejected with 400, but a valid ID of a different monitor in this project is accepted without warning.
 - `run-monitor` and `get-result` take positional arguments — do not use `--monitor-id` or `--result-id` flags.
 - `add-call-to-schedule` takes two positional args: schedule ID first, then target ID.
-- Browser monitors take longer to complete than API monitors — make the first poll about 15 seconds after the run starts.
+- Web monitors take longer to complete than API monitors — make the first poll about 15 seconds after the run starts.
 - Do not poll results in a tight loop. Wait 10–15 seconds between checks.
 - `frequency` on schedules is in seconds, not minutes.
 
@@ -119,5 +119,5 @@ apimetrics get-result-screenshot <result-id> > screenshot.jpg
 
 - **422 on create:** `name` or `url` is missing; `detail[].loc` names it. Include the scheme (`https://`) in the URL.
 - **401/403:** Confirm login state and that a project is active with `apimetrics project show`.
-- **No result after 120s:** Browser monitors may take longer in high-load periods. Check the monitor with `apimetrics read-browser-monitor <monitor-id>` and retry.
+- **No result after 120s:** Web monitors may take longer in high-load periods. Check the monitor with `apimetrics read-browser-monitor <monitor-id>` and retry.
 - **Screenshot unavailable:** Not all results include screenshots. Fall back to `get-result <result-id>` (most project members get the response detail inline) or `get-result-content <result-id> <path>`.

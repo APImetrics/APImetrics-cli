@@ -144,7 +144,7 @@ apimetrics list-results-by-call <monitor-id> --from <iso-datetime> -f 'body.resu
 ## Hard rules
 
 - Always verify the call ID before attaching to a schedule. Invalid or other-project IDs are rejected with 400, but a valid ID of a different monitor in this project is accepted without warning.
-- `run-monitor` starts a run, and `list-results-by-call` lists result history, for any monitor type — API, browser, or MCP.
+- `run-monitor` starts a run, and `list-results-by-call` lists result history, for any monitor type — API, web, or MCP.
 - Do not poll results in a tight loop. Wait 5–10 seconds between checks; on-demand runs typically complete within 30 seconds.
 - `frequency` on schedules is in seconds, not minutes.
 - `add-call-to-schedule` takes two positional args: schedule ID first, then target ID.

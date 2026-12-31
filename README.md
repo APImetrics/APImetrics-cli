@@ -267,7 +267,7 @@ apimetrics onboard
 
 Available setup skills:
 - `setup-api-monitor` — Create an API (HTTP) monitor, attach a schedule, and verify it
-- `setup-browser-monitor` — Create a browser monitor, attach a schedule, and verify it
+- `setup-browser-monitor` — Create a web monitor, attach a schedule, and verify it
 - `setup-mcp-monitor` — Create an MCP protocol monitor with session steps
 
 ### Claude Code Skills (operational workflows)
