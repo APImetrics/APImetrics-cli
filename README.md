@@ -60,7 +60,7 @@ The CLI prints a URL and a short code. Open the URL in a browser on any device, 
 
 ### 2. Select a project
 
-All commands require an active project. Run the following to choose one:
+Most commands require an active project (the exceptions are under [Running Without Prompts](#running-without-prompts)). Run the following to choose one:
 
 ```bash
 apimetrics project select
