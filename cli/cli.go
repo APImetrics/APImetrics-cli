@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -158,6 +159,7 @@ func Init(name string, version string) {
 	AddGlobalFlag("rsh-timeout", "t", "Timeout for HTTP requests", time.Duration(0), false)
 	AddGlobalFlag("service-account", "", "Path to a service account file to authenticate with instead of a browser login", "", false)
 	AddGlobalFlag("no-browser", "", "Never open a browser during login; enter the login code manually instead", false, false)
+	AddGlobalFlag("no-interactive", "", "Never prompt; fail instead when a login or a project selection is needed", false, false)
 	AddGlobalFlag("project-id", "", "Project to use for this run, overriding the selected project", "", false)
 
 	Root.RegisterFlagCompletionFunc("rsh-output-format", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -385,6 +387,7 @@ func Run() (returnErr error) {
 	appName := viper.GetString("app-name")
 	initServiceAccount(appName)
 	initNoBrowser(appName)
+	initNoInteractive(appName)
 	initProjectID(appName)
 	applyCredentialOverrides()
 
@@ -432,7 +435,12 @@ func Run() (returnErr error) {
 		}
 	}()
 	if err := Root.Execute(); err != nil {
-		LogError("Error: %v", err)
+		var needsInteraction *interactionRequiredError
+		if errors.As(err, &needsInteraction) {
+			fmt.Fprintln(Stderr, needsInteraction)
+		} else {
+			LogError("Error: %v", err)
+		}
 		returnErr = err
 	}
 
