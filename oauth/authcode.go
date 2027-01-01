@@ -292,11 +292,12 @@ func (ac *AuthorizationCodeTokenSource) getRedirectUrl() string {
 
 // Token generates a new token using an authorization code.
 func (ac *AuthorizationCodeTokenSource) Token() (*oauth2.Token, error) {
-	// A non-interactive run (a script, a pipe, an agent) has nobody to
+	// A non-interactive run (a script, a pipe, an agent), detected by the
+	// lack of a terminal or declared with --no-interactive, has nobody to
 	// complete a browser login, so fail fast before starting the redirect
 	// server or opening a browser. ErrLoginRequired names the headless
 	// logins: `login --device` and `--service-account`.
-	if !stdinIsTerminal() {
+	if cli.NoInteractive() || !stdinIsTerminal() {
 		return nil, ErrLoginRequired
 	}
 

@@ -3,11 +3,9 @@ package cli
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 
-	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -48,6 +46,11 @@ choose interactively from the list of projects you have access to.`,
 				}
 				projectName, orgName = name, org
 			} else {
+				if !canPrompt() {
+					return interactionRequired("choosing a project needs a prompt: pass the project id as the argument (`%s project select <project-id>`), or use --project-id or %s for a single run",
+						Root.Name(), projectIDEnvVar())
+				}
+
 				id, name, org, err := interactiveSelectProject()
 				if err != nil {
 					return err
@@ -128,13 +131,17 @@ type projectEntry struct {
 	orgName string
 }
 
+// projectAsker prompts for the project to use. Tests replace it to answer
+// without a terminal.
+var projectAsker asker = defaultAsker{}
+
 func interactiveSelectProject() (string, string, string, error) {
 	projects, orgs, err := fetchProjects()
 	if err != nil {
 		return "", "", "", err
 	}
 
-	a := defaultAsker{}
+	a := projectAsker
 
 	// If projects span more than one org, ask which org first.
 	if len(orgs) > 1 {
@@ -293,12 +300,12 @@ func selectProjectIfUnset() error {
 		return nil
 	}
 
-	// Picking a project needs a terminal to prompt on. Service accounts are
-	// mostly used headlessly, so say what to do instead of hanging on a prompt
-	// that nobody can answer.
-	if !isatty.IsTerminal(os.Stdin.Fd()) && !isatty.IsCygwinTerminal(os.Stdin.Fd()) {
-		return fmt.Errorf("no active project set: pass --project-id, set %s, or run `%s project select` from a terminal",
-			envVarName(viper.GetString("app-name"), "_PROJECT_ID"), Root.Name())
+	// Picking a project needs a prompt. Service accounts and agents mostly run
+	// headlessly, so say what to do instead of hanging on a prompt that nobody
+	// can answer.
+	if !canPrompt() {
+		return interactionRequired("no active project set: pass --project-id, set %s, or run `%s project select <project-id>`",
+			projectIDEnvVar(), Root.Name())
 	}
 
 	fmt.Fprintln(Stdout, "No active project set. Please select a project to continue.")
@@ -346,7 +353,26 @@ func ensureProject(cmd *cobra.Command) error {
 	if p := cmd.Parent(); p != nil && (p.Name() == "project" || p.Name() == "completion") {
 		return nil
 	}
+	if runsWithoutProject(cmd) {
+		return nil
+	}
 	return selectProjectIfUnset()
+}
+
+// runsWithoutProject reports whether cmd is one of the commands that don't
+// touch a project: list-account-projects, which is how to find a project ID in
+// the first place, `skills install` and `onboard`. Each is matched by its exact
+// place in the command tree, so a command of the same name elsewhere is still
+// gated.
+func runsWithoutProject(cmd *cobra.Command) bool {
+	parent := cmd.Parent()
+	if parent == nil {
+		return false
+	}
+	if parent == Root {
+		return cmd.Name() == "list-account-projects" || cmd.Name() == "onboard"
+	}
+	return parent.Parent() == Root && parent.Name() == "skills" && cmd.Name() == "install"
 }
 
 func loginCmd() *cobra.Command {
@@ -357,8 +383,9 @@ func loginCmd() *cobra.Command {
 		Short: "Log in to APImetrics",
 		Long: `Log in to APImetrics. Commands will automatically trigger login if needed, so this is rarely required.
 
-Non-interactive runs (a script or a pipe) fail with a login-required message
-instead of opening a browser; use --device or --service-account there.
+Non-interactive runs (a script, a pipe or --no-interactive) fail with a
+login-required message instead of opening a browser; use --device or
+--service-account there.
 
 With --device, you approve the login in a browser on any device by confirming a
 short code, instead of being redirected back to this machine. Use it over SSH or

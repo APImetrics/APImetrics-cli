@@ -60,7 +60,7 @@ The CLI prints a URL and a short code. Open the URL in a browser on any device, 
 
 ### 2. Select a project
 
-All commands require an active project. Run the following to choose one:
+Most commands require an active project (the exceptions are under [Running Without Prompts](#running-without-prompts)). Run the following to choose one:
 
 ```bash
 apimetrics project select
@@ -133,7 +133,7 @@ export APIMETRICS_PROJECT_ID=ag9zfmFwaW1ldHJpY3MtcWNy...
 
 `--project-id` applies to that run only and never overwrites the project saved
 by `project select`. To see which projects a service account can reach, run
-`apimetrics project select --service-account ...` from a terminal.
+`apimetrics list-account-projects --service-account <file>`.
 
 ### Notes
 
@@ -146,6 +146,30 @@ by `project select`. To see which projects a service account can reach, run
   API call, which is a quick way to check that credentials work.
 - `apimetrics logout --service-account ...` drops that account's cached token
   and leaves your browser login and selected project alone.
+
+## Running Without Prompts
+
+With no terminal, the CLI never prompts. An agent or a script that runs it
+inside a pseudo-terminal should say so explicitly, with `--no-interactive` or
+its environment variable (any non-empty value turns it on):
+
+```bash
+apimetrics list-calls --no-interactive
+
+export APIMETRICS_NO_INTERACTIVE=1
+```
+
+No command then prompts or opens a browser; it exits non-zero instead:
+
+- When a project has to be chosen, stderr gets one line that starts with
+  `interaction_required:` and says how to name the project — `--project-id` or
+  `APIMETRICS_PROJECT_ID`, or the ID as the argument to `project select`.
+- When a browser login is needed, the error is the same `login required`
+  message as in a run with no terminal. `login --device` and
+  `--service-account` still work.
+
+`list-account-projects`, `skills install` and `onboard` need no active project,
+so `apimetrics list-account-projects` is the way to find a project ID.
 
 ## Passing Input
 
@@ -228,6 +252,7 @@ These flags work with every command:
 | `--rsh-insecure` | | Disable TLS verification |
 | `--service-account` | | Authenticate with a service account file instead of a browser login |
 | `--project-id` | | Use this project for the run, overriding the selected project |
+| `--no-interactive` | | Never prompt or open a browser; fail instead (see [Running Without Prompts](#running-without-prompts)) |
 
 ## Shell Completion
 
@@ -310,12 +335,14 @@ export APIMETRICS_CONFIG_DIR=/path/to/config
 export APIMETRICS_CACHE_DIR=/path/to/cache
 ```
 
-`--service-account` and `--project-id` have environment variables too, so a CI
-job can be configured once rather than repeating flags on every call:
+`--service-account`, `--project-id` and `--no-interactive` have environment
+variables too, so a CI job can be configured once rather than repeating flags on
+every call:
 
 ```bash
 export APIMETRICS_SERVICE_ACCOUNT=/secrets/ci-runner.apimetrics.json
 export APIMETRICS_PROJECT_ID=ag9zfmFwaW1ldHJpY3MtcWNy...
+export APIMETRICS_NO_INTERACTIVE=1
 ```
 
 ### Non-production builds
