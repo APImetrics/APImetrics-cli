@@ -27,7 +27,7 @@ func noInteractiveRequested(flagValue bool, appName string) bool {
 // flags have been parsed.
 func initNoInteractive(appName string) {
 	flagValue, _ := GlobalFlags.GetBool("no-interactive")
-	noInteractive = noInteractiveRequested(flagValue, appName)
+	noInteractive = noInteractiveRequested(GlobalFlags.Changed("no-interactive") && flagValue, appName)
 }
 
 // stdinIsTerminal reports whether stdin is a live terminal. Tests replace it to

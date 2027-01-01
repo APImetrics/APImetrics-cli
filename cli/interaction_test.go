@@ -141,6 +141,19 @@ func TestProjectPromptsInTerminalWithoutFlag(t *testing.T) {
 	}
 }
 
+func TestUnprefixedNoInteractiveVariableIsIgnored(t *testing.T) {
+	// Set before the CLI is initialized, which is when flag defaults are read.
+	t.Setenv("NO_INTERACTIVE", "1")
+	asker := initInteractionTest(t, true, "Shop")
+	mockProjects()
+
+	out, err := runGate("gate-test-call")
+	require.NoError(t, err)
+	assert.False(t, NoInteractive())
+	assert.Equal(t, 1, asker.pos, "the project prompt must be shown")
+	assert.Contains(t, out, "command ran")
+}
+
 func TestProjectSelectWithIDNeedsNoPrompt(t *testing.T) {
 	initInteractionTest(t, true)
 	mockProjects()

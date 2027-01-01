@@ -133,7 +133,7 @@ export APIMETRICS_PROJECT_ID=ag9zfmFwaW1ldHJpY3MtcWNy...
 
 `--project-id` applies to that run only and never overwrites the project saved
 by `project select`. To see which projects a service account can reach, run
-`apimetrics project select --service-account ...` from a terminal.
+`apimetrics list-account-projects --service-account <file>`.
 
 ### Notes
 
